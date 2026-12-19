@@ -1,217 +1,45 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>P2P Сеть (до 100 человек)</title>
- cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js
-  <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100dvh; }
-    header { background: #1e293b; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
-    .header-right { display: flex; align-items: center; gap: 8px; }
-    .status { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #334155; color: #cbd5e1; }
-    .status.online { background: #065f46; color: #6ee7b7; }
-    .btn-small { background: transparent; border: 1px solid #475569; color: #cbd5e1; padding: 5px 10px; font-size: 12px; border-radius: 8px; cursor: pointer; }
-
-    #login-screen { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px; max-width: 420px; margin: 0 auto; width: 100%; }
-    #login-screen p { color: #94a3b8; font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
-    input[type="text"] { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 16px; margin-bottom: 12px; outline: none; }
-    input[type="text"]:focus { border-color: #3b82f6; }
-    button { border: none; border-radius: 12px; padding: 14px 18px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    .btn-primary { background: #2563eb; color: #fff; width: 100%; }
-
-    #contacts-screen { display: none; flex: 1; flex-direction: column; overflow: hidden; }
-    .sub-header { padding: 12px 16px; background: #162032; font-size: 13px; color: #94a3b8; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
-    #users-list { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-    .user-card { background: #1e293b; padding: 14px 16px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; cursor: pointer; }
-    .user-card:active { background: #263349; }
-    .user-info { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
-    .action-tag { background: #2563eb; color: #fff; font-size: 12px; padding: 6px 12px; border-radius: 8px; }
-
-    #chat-screen { display: none; flex: 1; flex-direction: column; overflow: hidden; }
-    .peer-bar { background: #1e293b; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-    .call-bar { background: #162032; padding: 10px 16px; display: flex; gap: 10px; border-bottom: 1px solid #334155; }
-    .btn-call { background: #10b981; color: #fff; flex: 1; padding: 11px; }
-    .btn-hangup { background: #ef4444; color: #fff; flex: 1; padding: 11px; }
-    .btn-mute { background: #334155; color: #fff; padding: 11px 14px; }
-    .btn-mute.active { background: #f59e0b; color: #000; }
-
-    #chat-box { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; word-break: break-word; }
-    .msg.me { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
-    .msg.peer { align-self: flex-start; background: #1e293b; color: #f1f5f9; border-bottom-left-radius: 4px; }
-    .msg.sys { align-self: center; background: transparent; color: #64748b; font-size: 12px; text-align: center; }
-    .file-link { color: #93c5fd; text-decoration: underline; font-weight: 600; display: block; margin-top: 4px; }
-
-    .input-bar { background: #1e293b; padding: 10px 12px; display: flex; gap: 8px; align-items: center; border-top: 1px solid #334155; }
-    .input-bar input[type="text"] { margin-bottom: 0; padding: 11px 14px; font-size: 15px; }
-    .icon-btn { background: #334155; color: #fff; padding: 11px 14px; font-size: 18px; }
-    .send-btn { background: #2563eb; color: #fff; padding: 11px 16px; }
-  </style>
-</head>
-<body>
-
-<header>
-  <h1>🔒 P2P Сеть</h1>
-  <div class="header-right">
-    <span id="status-badge" class="status">Подключение...</span>
-    <button id="btn-logout" class="btn-small" onclick="logout()" style="display:none;">Выйти</button>
-  </div>
-</header>
-
-<div id="login-screen">
-  <h2 style="margin-top:0;">Вход в общую группу</h2>
-  <p>Введите ваше имя и общее секретное слово группы. Телефон запомнит их навсегда.</p>
-  <input type="text" id="name-input" placeholder="Ваше имя (например: Иван)" />
-  <input type="text" id="room-input" placeholder="Секретный код группы (например: svyaz777)" />
-  <button class="btn-primary" onclick="saveAndLogin()">Войти и запомнить</button>
-</div>
-
-<div id="contacts-screen">
-  <div class="sub-header">
-    <span id="my-info">Вы: —</span>
-    <span id="room-badge" style="color:#64748b;">Код: —</span>
-    <span id="online-count">В сети: 0</span>
-  </div>
-  <div id="users-list"></div>
-</div>
-
-<div id="chat-screen">
-  <div class="peer-bar">
-    <button class="btn-small" onclick="backToContacts()">← К списку</button>
-    <strong id="active-peer-name">Собеседник</strong>
-    <span id="p2p-state" style="font-size:12px; color:#94a3b8;">Соединение...</span>
-  </div>
-  <div class="call-bar">
-    <button id="btn-call" class="btn-call" onclick="startCall()">📞 Позвонить</button>
-    <button id="btn-mute" class="btn-mute" onclick="toggleMute()" style="display:none;">🎙️ Микр.</button>
-    <button id="btn-hangup" class="btn-hangup" onclick="endCall()" style="display:none;">📵 Сбросить</button>
-  </div>
-  <div id="chat-box"></div>
-  <div class="input-bar">
-    <input type="file" id="file-input" style="display:none;" onchange="sendFile(this.files[0])" />
-    <button class="icon-btn" onclick="document.getElementById('file-input').click()">📎</button>
-    <input type="text" id="msg-input" placeholder="Личное сообщение..." onkeydown="if(event.key==='Enter') sendText()" />
-    <button class="send-btn" onclick="sendText()">➤</button>
-  </div>
-</div>
-
-<audio id="remote-audio" autoplay playsinline></audio>
-
-<script>
-  const STORAGE_KEY = 'p2p_group_auth_v2';
-  const CLIENT_ID = 'u_' + Math.random().toString(36).substring(2, 10);
-  const BROKERS = [
-    'wss://' + 'https://hivemq.com',
-    'wss://broker.emqx.io:8084/mqtt',
-    'wss://test.mosquitto.org:8081/mqtt'
-  ];
-  const BROKERS = [
-  'wss://' + 'https://hivemq.com',
-  'wss://' + 'broker.emqx.io:8084/mqtt',
-  'wss://' + 'test.mosquitto.org:8081/mqtt'
-];
-  };
-
-  let brokerIndex = 0;
-  let myName = '';
-  let groupCode = '';
-  let baseTopic = '';
-  let mqttClient = null;
-  let heartbeatTimer = null;
-  let onlineUsers = {};
-
-  let activePeerId = null;
-  let activePeerName = '';
-  let pc = null;
-  let dataChannel = null;
-  let localStream = null;
-  let isMuted = false;
-
-  let incomingFileInfo = null;
-  let incomingFileBuffers = [];
-  let receivedSize = 0;
-
-  window.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const data = JSON.parse(saved);
-      startApp(data.name, data.code);
-    }
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="background:#111;color:#fff;font-family:sans-serif;padding:16px">
+<div id="ui"></div><audio id="au" autoplay></audio>
+<script type="module">
+import mqtt from 'https://esm.sh';
+const id='u'+Math.random().toString(36).slice(2,8),ui=document.getElementById('ui');
+let me=localStorage.getItem('p2p_u'),code=localStorage.getItem('p2p_c'),cl,pc,dc,st,peers={},cur;
+const show=h=>ui.innerHTML=h;
+if(!me||!code)show(`<input id="n" placeholder="Имя"><input id="c" placeholder="Код"><button id="go">Войти</button>`);
+else start();
+ui.onclick=async e=>{
+  if(e.target.id==='go'){me=n.value.trim();code=c.value.trim().toLowerCase();if(!me||!code)return;localStorage.setItem('p2p_u',me);localStorage.setItem('p2p_c',code);start();}
+  if(e.target.id==='out'){localStorage.clear();location.reload();}
+  if(e.target.dataset.p)callPeer(e.target.dataset.p,e.target.dataset.n,true);
+  if(e.target.id==='spk')voice();
+  if(e.target.id==='snd'&&txt.value&&dc?.readyState==='open'){dc.send(JSON.stringify({t:'m',v:txt.value}));log('Вы: '+txt.value);txt.value='';}
+};
+ui.onchange=e=>{if(e.target.id==='fl'&&e.target.files[0])sendF(e.target.files[0]);};
+function start(){
+  show(`<div>Вы: ${me} (${code}) <button id="out">Выйти</button></div><div id="lst">Поиск...</div>`);
+  cl=mqtt.connect('wss://https://hivemq.com');
+  cl.on('connect',()=>{cl.subscribe(`g/${code}/+`);setInterval(()=>cl.publish(`g/${code}/p`,JSON.stringify({id,me})),3000);});
+  cl.on('message',async(t,p)=>{
+    const m=JSON.parse(p);if(m.id===id)return;
+    if(t.endsWith('/p')){peers[m.id]={me:m.me,ts:Date.now()};if(!cur)render();return;}
+    if(m.to!==id)return;
+    if(m.o){await callPeer(m.id,m.me,false);await pc.setRemoteDescription(m.o);const a=await pc.createAnswer();await pc.setLocalDescription(a);cl.publish(`g/${code}/d`,JSON.stringify({id,to:m.id,a}));}
+    if(m.a&&pc)await pc.setRemoteDescription(m.a);
+    if(m.c&&pc)try{await pc.addIceCandidate(m.c);}catch{}
   });
-
-  function saveAndLogin() {
-    const name = document.getElementById('name-input').value.trim();
-    const code = document.getElementById('room-input').value.trim().toLowerCase().replace(/\s+/g, '');
-    if (!name || !code) return alert('Заполните имя и код группы!');
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, code }));
-    startApp(name, code);
-  }
-
-  function logout() {
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
-  }
-
-  function startApp(name, code) {
-    myName = name;
-    groupCode = code;
-    baseTopic = 'p2p_v2_net/' + groupCode;
-
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('contacts-screen').style.display = 'flex';
-    document.getElementById('btn-logout').style.display = 'inline-block';
-    document.getElementById('my-info').textContent = 'Вы: ' + myName;
-    document.getElementById('room-badge').textContent = 'Код: ' + groupCode;
-
-    connectBroker();
-  }
-
-  function connectBroker() {
-    const url = BROKERS[brokerIndex % BROKERS.length];
-    const badge = document.getElementById('status-badge');
-    badge.textContent = 'Поиск сети...';
-    badge.className = 'status';
-
-    if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
-    mqttClient = mqtt.connect(url, { clientId: CLIENT_ID, connectTimeout: 5000 });
-
-    let connected = false;
-    const fallbackTimeout = setTimeout(() => {
-      if (!connected) {
-        brokerIndex++;
-        connectBroker();
-      }
-    }, 5500);
-
-    mqttClient.on('connect', () => {
-      connected = true;
-      clearTimeout(fallbackTimeout);
-      badge.textContent = 'В сети';
-      badge.className = 'status online';
-
-      mqttClient.subscribe(baseTopic + '/presence');
-      mqttClient.subscribe(baseTopic + '/direct/' + CLIENT_ID);
-
-      announcePresence(true);
-      if (heartbeatTimer) clearInterval(heartbeatTimer);
-      heartbeatTimer = setInterval(() => {
-        announcePresence(false);
-        cleanupOfflineUsers();
-      }, 3000);
-    });
-
-    mqttClient.on('error', () => {
-      if (!connected) {
-        clearTimeout(fallbackTimeout);
-        brokerIndex++;
-        connectBroker();
-      }
-    });
-
-    mqttClient.on('message', async (topic, payload) => {
-      let msg;
+}
+function render(){const l=document.getElementById('lst');if(!l)return;l.innerHTML=Object.entries(peers).filter(([,v])=>Date.now()-v.ts<9000).map(([k,v])=>`<p><button data-p="${k}" data-n="${v.me}">📞 ${v.me}</button></p>`).join('')||'Ждем других...';}
+async function callPeer(pid,pname,init){
+  cur=pid;show(`<div>Связь с ${pname}</div><button id="spk">🎙️ Голос</button><input id="fl" type="file"><div id="log" style="height:50vh;overflow:auto;border:1px solid #333;margin:8px 0;padding:8px"></div><input id="txt"><button id="snd">➤</button>`);
+  pc=new RTCPeerConnection({iceServers:[{urls:'stun:https://google.com'}]});
+  pc.onicecandidate=e=>e.candidate&&cl.publish(`g/${code}/d`,JSON.stringify({id,to:pid,c:e.candidate}));
+  pc.ontrack=e=>au.srcObject=e.streams[0];
+  const setDC=d=>{dc=d;dc.onmessage=e=>{if(typeof e.data==='string'){const x=JSON.parse(e.data);if(x.t==='m')log(pname+': '+x.v);if(x.t==='f')window._fn=x.n;}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([e.data]));a.download=window._fn||'file';a.textContent='⬇ Скачать '+a.download;logEl(a);}};};
+  if(init){setDC(pc.createDataChannel('c'));const o=await pc.createOffer();await pc.setLocalDescription(o);cl.publish(`g/${code}/d`,JSON.stringify({id,me,to:pid,o}));}
+  else pc.ondatachannel=e=>setDC(e.channel);
+}
+async function voice(){st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>pc.addTrack(t,st));const o=await pc.createOffer();await pc.setLocalDescription(o);cl.publish(`g/${code}/d`,JSON.stringify({id,me,to:cur,o}));log('Микрофон включен');}
+async function sendF(f){dc.send(JSON.stringify({t:'f',n:f.name}));dc.send(await f.arrayBuffer());log('Файл отправлен: '+f.name);}
+const log=t=>{const d=document.createElement('div');d.textContent=t;logEl(d);},logEl=e=>{const l=document.getElementById('log');l?.append(e);};
+</script>
