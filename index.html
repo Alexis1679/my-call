@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>P2P Связь</title>
-  <script src="https://jsdelivr.net"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; background: #0f172a; color: #fff; display: flex; flex-direction: column; height: 100dvh; }
@@ -108,7 +108,7 @@
     const fullId = `grp_${gCode}_${myId}_${encodeURIComponent(myName)}`;
 
     peer = new Peer(fullId, {
-      config: { iceServers: [{ urls: 'stun:https://google.com' }] }
+      config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
     });
 
     peer.on('open', () => {
