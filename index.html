@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>P2P Связь</title>
-  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; background: #0f172a; color: #fff; display: flex; flex-direction: column; height: 100dvh; }
@@ -253,3 +253,12 @@
 
   function log(txt, cls) {
     const box = document.getElementById('chat');
+     const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = txt;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+</script>
+</body>
+</html>
